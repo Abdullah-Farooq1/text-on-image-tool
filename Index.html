@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Simple Text on Image Tool</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    #canvas {
+      max-width: 100%;
+      border: 1px solid #ccc;
+      display: block;
+      margin: 0 auto;
+    }
+  </style>
+</head>
+<body class="bg-gray-50 min-h-screen flex flex-col items-center p-4">
+  <h1 class="text-3xl font-bold mb-6 text-gray-800">Text on Image Tool</h1>
+
+  <div class="bg-white p-6 rounded-lg shadow-lg w-full max-w-3xl">
+    <!-- Upload -->
+    <div class="mb-4">
+      <label for="image-upload" class="block font-medium mb-1 text-gray-700">Upload Photo</label>
+      <input
+        type="file"
+        id="image-upload"
+        accept="image/*"
+        class="block w-full text-gray-600 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+      />
+    </div>
+
+    <!-- Text input -->
+    <div class="mb-4">
+      <label for="text-input" class="block font-medium mb-1 text-gray-700">Custom Text</label>
+      <input
+        type="text"
+        id="text-input"
+        placeholder="Type your text here"
+        class="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+      />
+    </div>
+
+    <!-- Position -->
+    <div class="mb-4">
+      <label class="block font-medium mb-1 text-gray-700">Text Position</label>
+      <select
+        id="text-position"
+        class="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+      >
+        <option value="top">Top</option>
+        <option value="center" selected>Center</option>
+        <option value="bottom">Bottom</option>
+      </select>
+    </div>
+
+    <!-- Text size -->
+    <div class="mb-4">
+      <label for="text-size" class="block font-medium mb-1 text-gray-700">Text Size (px)</label>
+      <input
+        type="number"
+        id="text-size"
+        min="10"
+        max="150"
+        value="40"
+        class="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+      />
+    </div>
+
+    <!-- Text color -->
+    <div class="mb-4">
+      <label for="text-color" class="block font-medium mb-1 text-gray-700">Text Color</label>
+      <input type="color" id="text-color" value="#ffffff" class="w-16 h-10 p-0 border border-gray-300 rounded-md" />
+    </div>
+
+    <!-- Font style -->
+    <div class="mb-4">
+      <label for="font-style" class="block font-medium mb-1 text-gray-700">Font Style</label>
+      <select
+        id="font-style"
+        class="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+      >
+        <option value="normal" selected>Normal</option>
+        <option value="bold">Bold</option>
+        <option value="italic">Italic</option>
+        <option value="bold italic">Bold Italic</option>
+      </select>
+    </div>
+
+    <!-- Font family -->
+    <div class="mb-6">
+      <label for="font-family" class="block font-medium mb-1 text-gray-700">Font Family</label>
+      <select
+        id="font-family"
+        class="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+      >
+        <option value="Arial" selected>Arial</option>
+        <option value="'Times New Roman', serif">Times New Roman</option>
+        <option value="'Courier New', monospace">Courier New</option>
+        <option value="Roboto, sans-serif">Roboto</option>
+        <option value="Georgia, serif">Georgia</option>
+        <option value="Verdana, sans-serif">Verdana</option>
+      </select>
+    </div>
+
+    <!-- Canvas preview -->
+    <canvas id="canvas" width="600" height="400" class="mb-6 bg-gray-200"></canvas>
+
+    <!-- Download button -->
+    <button
+      id="download-btn"
+      disabled
+      class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded disabled:opacity-50 disabled:cursor-not-allowed"
+    >
+      Download Image
+    </button>
+  </div>
+
+  <script>
+    const imageUpload = document.getElementById("image-upload");
+    const textInput = document.getElementById("text-input");
+    const textPosition = document.getElementById("text-position");
+    const textSize = document.getElementById("text-size");
+    const textColor = document.getElementById("text-color");
+    const fontStyle = document.getElementById("font-style");
+    const fontFamily = document.getElementById("font-family");
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const downloadBtn = document.getElementById("download-btn");
+
+    let img = null;
+
+    // Load Roboto font dynamically for usage
+    const robotoLink = document.createElement("link");
+    robotoLink.href = "https://fonts.googleapis.com/css2?family=Roboto&display=swap";
+    robotoLink.rel = "stylesheet";
+    document.head.appendChild(robotoLink);
+
+    function clearCanvas() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function drawImageScaled(img, ctx) {
+      // Fit image inside canvas while preserving aspect ratio
+      const canvasRatio = canvas.width / canvas.height;
+      const imgRatio = img.width / img.height;
+      let drawWidth, drawHeight, offsetX, offsetY;
+
+      if (imgRatio > canvasRatio) {
+        // Image is wider
+        drawWidth = canvas.width;
+        drawHeight = canvas.width / imgRatio;
+        offsetX = 0;
+        offsetY = (canvas.height - drawHeight) / 2;
+      } else {
+        // Image is taller
+        drawHeight = canvas.height;
+        drawWidth = canvas.height * imgRatio;
+        offsetX = (canvas.width - drawWidth) / 2;
+        offsetY = 0;
+      }
+
+      ctx.drawImage(img, offsetX, offsetY, drawWidth, drawHeight);
+      return { offsetX, offsetY, drawWidth, drawHeight };
+    }
+
+    function drawTextOnImage() {
+      if (!img) {
+        clearCanvas();
+        return;
+      }
+      clearCanvas();
+      const { offsetX, offsetY, drawWidth, drawHeight } = drawImageScaled(img, ctx);
+
+      const text = textInput.value.trim();
+      if (!text) return;
+
+      // Compose font style string
+      let style = "";
+      if (fontStyle.value.includes("italic")) style += "italic ";
+      if (fontStyle.value.includes("bold")) style += "bold ";
+      style += `${textSize.value}px ${fontFamily.value}`;
+
+      ctx.font = style;
+      ctx.fillStyle = textColor.value;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.shadowColor = "rgba(0,0,0,0.5)";
+      ctx.shadowOffsetX = 2;
+      ctx.shadowOffsetY = 2;
+      ctx.shadowBlur = 4;
+
+      // Calculate text position
+      const x = offsetX + drawWidth / 2;
+      let y;
+      switch (textPosition.value) {
+        case "top":
+          y = offsetY + textSize.value / 1.5;
+          break;
+        case "center":
+          y = offsetY + drawHeight / 2;
+          break;
+        case "bottom":
+          y = offsetY + drawHeight - textSize.value / 1.5;
+          break;
+        default:
+          y = offsetY + drawHeight / 2;
+      }
+
+      // Wrap text if too long (optional)
+      // For simplicity, just draw single line centered
+      ctx.fillText(text, x, y);
+    }
+
+    // Event listeners to update preview in real-time
+    [textInput, textPosition, textSize, textColor, fontStyle, fontFamily].forEach((el) =>
+      el.addEventListener("input", () => {
+        drawTextOnImage();
+        downloadBtn.disabled = !img || !textInput.value.trim();
+      })
+    );
+
+    imageUpload.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (!file.type.startsWith("image/")) {
+        alert("Please upload a valid image file.");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function (event) {
+        img = new Image();
+        img.onload = function () {
+          // Resize canvas to fixed size or image size (max 800x600 for usability)
+          const maxWidth = 800;
+          const maxHeight = 600;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxWidth) {
+            h = (h * maxWidth) / w;
+            w = maxWidth;
+          }
+          if (h > maxHeight) {
+            w = (w * maxHeight) / h;
+            h = maxHeight;
+          }
+          canvas.width = w;
+          canvas.height = h;
+          drawTextOnImage();
+          downloadBtn.disabled = !textInput.value.trim();
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    downloadBtn.addEventListener("click", () => {
+      if (!img || !textInput.value.trim()) return;
+      // Create a temporary link to download the canvas image
+      const link = document.createElement("a");
+      link.download = "image_with_text.png";
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    });
+  </script>
+</body>
+</html>
